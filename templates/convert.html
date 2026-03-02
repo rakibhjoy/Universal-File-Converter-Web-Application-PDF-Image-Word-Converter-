@@ -1,0 +1,380 @@
+{% extends 'base.html' %}
+
+{% block content %}
+<div x-data="converterApp()" class="min-h-screen">
+    
+    <!-- ==================== HEADER SECTION ==================== -->
+    <section class="relative pt-12 pb-8 px-4 sm:px-6 lg:px-8">
+        <div class="max-w-4xl mx-auto text-center">
+            <!-- Breadcrumb -->
+            <div class="flex items-center justify-center space-x-2 text-sm text-gray-400 mb-6">
+                <a href="/" class="hover:text-blue-500 transition-colors">Home</a>
+                <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 5l7 7-7 7"/></svg>
+                <span class="text-gray-600 dark:text-gray-300">{{ conv_info.name }}</span>
+            </div>
+            
+            <!-- Tool Title -->
+            <div class="inline-flex items-center justify-center w-16 h-16 bg-gradient-to-br from-blue-500 to-purple-600 rounded-2xl shadow-xl shadow-blue-500/25 mb-6">
+                <span class="text-3xl">{{ conv_info.icon }}</span>
+            </div>
+            <h1 class="text-3xl sm:text-4xl md:text-5xl font-bold mb-3">{{ conv_info.name }}</h1>
+            <p class="text-gray-500 dark:text-gray-400 text-lg max-w-xl mx-auto">{{ conv_info.description }}</p>
+        </div>
+    </section>
+    
+    <!-- ==================== CONVERTER CARD ==================== -->
+    <section class="px-4 sm:px-6 lg:px-8 pb-20">
+        <div class="max-w-3xl mx-auto">
+            <div class="bg-white dark:bg-gray-900 rounded-3xl border border-gray-100 dark:border-gray-800 shadow-2xl overflow-hidden">
+                
+                <!-- ===== UPLOAD AREA ===== -->
+                <div x-show="step === 'upload'" class="p-8 sm:p-12">
+                    
+                    <!-- Drag & Drop Zone -->
+                    <div class="upload-area rounded-2xl p-12 text-center cursor-pointer transition-all duration-300 hover:border-purple-500 hover:bg-blue-50/50 dark:hover:bg-blue-900/10"
+                         :class="{ 'dragover': isDragging }"
+                         @click="$refs.fileInput.click()"
+                         @dragover.prevent="isDragging = true"
+                         @dragleave.prevent="isDragging = false"
+                         @drop.prevent="handleDrop($event)">
+                        
+                        <div class="animate-float">
+                            <div class="w-20 h-20 mx-auto mb-6 bg-gradient-to-br from-blue-500/10 to-purple-500/10 rounded-2xl flex items-center justify-center">
+                                <svg class="w-10 h-10 text-blue-500" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" d="M7 16a4 4 0 01-.88-7.903A5 5 0 1115.9 6L16 6a5 5 0 011 9.9M15 13l-3-3m0 0l-3 3m3-3v12"/>
+                                </svg>
+                            </div>
+                        </div>
+                        
+                        <h3 class="text-xl font-bold mb-2">Drag & Drop Your File Here</h3>
+                        <p class="text-gray-400 mb-4">or click to browse</p>
+                        
+                        <div class="inline-flex items-center space-x-4 text-sm text-gray-400">
+                            <span class="flex items-center space-x-1">
+                                <svg class="w-4 h-4 text-green-500" fill="currentColor" viewBox="0 0 20 20"><path fill-rule="evenodd" d="M16.707 5.293a1 1 0 010 1.414l-8 8a1 1 0 01-1.414 0l-4-4a1 1 0 011.414-1.414L8 12.586l7.293-7.293a1 1 0 011.414 0z" clip-rule="evenodd"/></svg>
+                                <span>Max 50MB</span>
+                            </span>
+                            <span class="flex items-center space-x-1">
+                                <svg class="w-4 h-4 text-green-500" fill="currentColor" viewBox="0 0 20 20"><path fill-rule="evenodd" d="M16.707 5.293a1 1 0 010 1.414l-8 8a1 1 0 01-1.414 0l-4-4a1 1 0 011.414-1.414L8 12.586l7.293-7.293a1 1 0 011.414 0z" clip-rule="evenodd"/></svg>
+                                <span>Secure & Private</span>
+                            </span>
+                        </div>
+                        
+                        <input type="file" x-ref="fileInput" @change="handleFileSelect($event)" 
+                               class="hidden" 
+                               {% if conv_info.multiple %}multiple{% endif %}
+                               accept="{{ conv_info.input_types|join:',' }}">
+                    </div>
+                    
+                    {% if conversion_type == 'watermark-pdf' %}
+                    <!-- Watermark Text Input -->
+                    <div class="mt-6">
+                        <label class="block text-sm font-medium mb-2">Watermark Text</label>
+                        <input type="text" x-model="watermarkText" placeholder="Enter watermark text..." 
+                               class="w-full px-4 py-3 rounded-xl border border-gray-200 dark:border-gray-700 bg-gray-50 dark:bg-gray-800 focus:ring-2 focus:ring-blue-500 focus:border-transparent outline-none transition-all">
+                    </div>
+                    {% endif %}
+                </div>
+                
+                <!-- ===== FILE PREVIEW ===== -->
+                <div x-show="step === 'preview'" x-cloak class="p-8 sm:p-12">
+                    <div class="flex items-center justify-between mb-6">
+                        <h3 class="text-lg font-semibold">Selected Files</h3>
+                        <button @click="resetUpload()" class="text-sm text-gray-400 hover:text-red-500 transition-colors flex items-center space-x-1">
+                            <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16"/></svg>
+                            <span>Clear</span>
+                        </button>
+                    </div>
+                    
+                    <!-- File List -->
+                    <div class="space-y-3 mb-8">
+                        <template x-for="(file, index) in selectedFiles" :key="index">
+                            <div class="flex items-center justify-between p-4 bg-gray-50 dark:bg-gray-800 rounded-2xl border border-gray-100 dark:border-gray-700 animate-slide-up">
+                                <div class="flex items-center space-x-4">
+                                    <div class="w-12 h-12 bg-gradient-to-br from-blue-500/10 to-purple-500/10 rounded-xl flex items-center justify-center">
+                                        <span class="text-xl" x-text="getFileIcon(file.name)"></span>
+                                    </div>
+                                    <div>
+                                        <div class="font-medium text-sm truncate max-w-xs" x-text="file.name"></div>
+                                        <div class="text-xs text-gray-400" x-text="formatFileSize(file.size)"></div>
+                                    </div>
+                                </div>
+                                <button @click="removeFile(index)" class="p-2 text-gray-400 hover:text-red-500 hover:bg-red-50 dark:hover:bg-red-900/20 rounded-xl transition-all">
+                                    <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"/></svg>
+                                </button>
+                            </div>
+                        </template>
+                    </div>
+                    
+                    <!-- Convert Button -->
+                    <button @click="startConversion()" 
+                            class="w-full py-4 bg-gradient-to-r from-blue-500 to-purple-600 text-white rounded-2xl font-semibold text-lg shadow-xl shadow-blue-500/25 hover:shadow-blue-500/50 transition-all duration-300 hover:scale-[1.02] active:scale-[0.98] flex items-center justify-center space-x-2">
+                        <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15"/></svg>
+                        <span>Convert Now</span>
+                    </button>
+                </div>
+                
+                <!-- ===== CONVERTING / PROGRESS ===== -->
+                <div x-show="step === 'converting'" x-cloak class="p-8 sm:p-12 text-center">
+                    <!-- Animated Spinner -->
+                    <div class="w-24 h-24 mx-auto mb-8 relative">
+                        <div class="absolute inset-0 rounded-full border-4 border-gray-200 dark:border-gray-700"></div>
+                        <div class="absolute inset-0 rounded-full border-4 border-blue-500 border-t-transparent animate-spin"></div>
+                        <div class="absolute inset-3 rounded-full border-4 border-purple-500 border-b-transparent animate-spin" style="animation-direction: reverse; animation-duration: 1.5s;"></div>
+                        <div class="absolute inset-0 flex items-center justify-center">
+                            <span class="text-2xl">⚡</span>
+                        </div>
+                    </div>
+                    
+                    <h3 class="text-xl font-bold mb-2">Converting Your File...</h3>
+                    <p class="text-gray-400 mb-8">This usually takes just a few seconds</p>
+                    
+                    <!-- Progress Bar -->
+                    <div class="max-w-md mx-auto">
+                        <div class="h-3 bg-gray-200 dark:bg-gray-700 rounded-full overflow-hidden">
+                            <div class="h-full bg-gradient-to-r from-blue-500 to-purple-500 rounded-full transition-all duration-300 progress-pulse"
+                                 :style="'width: ' + progress + '%'"></div>
+                        </div>
+                        <div class="mt-2 text-sm text-gray-400" x-text="progress + '% Complete'"></div>
+                    </div>
+                </div>
+                
+                <!-- ===== COMPLETED / DOWNLOAD ===== -->
+                <div x-show="step === 'completed'" x-cloak class="p-8 sm:p-12 text-center">
+                    <!-- Success Animation -->
+                    <div class="w-24 h-24 mx-auto mb-6 bg-gradient-to-br from-green-400 to-green-600 rounded-full flex items-center justify-center shadow-xl shadow-green-500/25 animate-slide-up">
+                        <svg class="w-12 h-12 text-white" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="3" d="M5 13l4 4L19 7"/>
+                        </svg>
+                    </div>
+                    
+                    <h3 class="text-2xl font-bold mb-2 text-green-500">Conversion Complete!</h3>
+                    <p class="text-gray-400 mb-2" x-text="resultMessage"></p>
+                    <p class="text-sm text-gray-400 mb-8" x-text="'File size: ' + resultFileSize"></p>
+                    
+                    <!-- Download Button -->
+                    <a :href="downloadUrl" 
+                       class="inline-flex items-center space-x-3 px-8 py-4 bg-gradient-to-r from-green-500 to-emerald-600 text-white rounded-2xl font-semibold text-lg shadow-xl shadow-green-500/25 hover:shadow-green-500/50 transition-all duration-300 hover:scale-105 active:scale-95 mb-4">
+                        <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4"/>
+                        </svg>
+                        <span>Download File</span>
+                    </a>
+                    
+                    <div class="mt-6">
+                        <button @click="resetUpload()" 
+                                class="px-6 py-3 border border-gray-200 dark:border-gray-700 rounded-2xl text-sm font-medium hover:bg-gray-50 dark:hover:bg-gray-800 transition-all">
+                            Convert Another File
+                        </button>
+                    </div>
+                    
+                    <!-- Auto-delete notice -->
+                    <div class="mt-8 p-4 bg-yellow-50 dark:bg-yellow-900/10 rounded-2xl border border-yellow-200 dark:border-yellow-800/30">
+                        <p class="text-sm text-yellow-600 dark:text-yellow-400 flex items-center justify-center space-x-2">
+                            <svg class="w-4 h-4" fill="currentColor" viewBox="0 0 20 20"><path fill-rule="evenodd" d="M8.257 3.099c.765-1.36 2.722-1.36 3.486 0l5.58 9.92c.75 1.334-.213 2.98-1.742 2.98H4.42c-1.53 0-2.493-1.646-1.743-2.98l5.58-9.92zM11 13a1 1 0 11-2 0 1 1 0 012 0zm-1-8a1 1 0 00-1 1v3a1 1 0 002 0V6a1 1 0 00-1-1z" clip-rule="evenodd"/></svg>
+                            <span>File will be automatically deleted in 30 minutes for your privacy</span>
+                        </p>
+                    </div>
+                </div>
+                
+                <!-- ===== ERROR STATE ===== -->
+                <div x-show="step === 'error'" x-cloak class="p-8 sm:p-12 text-center">
+                    <div class="w-20 h-20 mx-auto mb-6 bg-red-500/10 rounded-full flex items-center justify-center">
+                        <svg class="w-10 h-10 text-red-500" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-2.5L13.732 4c-.77-.833-1.964-.833-2.732 0L4.082 16.5c-.77.833.192 2.5 1.732 2.5z"/>
+                        </svg>
+                    </div>
+                    <h3 class="text-xl font-bold mb-2 text-red-500">Conversion Failed</h3>
+                    <p class="text-gray-400 mb-6" x-text="errorMessage"></p>
+                    <button @click="resetUpload()" class="px-6 py-3 bg-red-500 text-white rounded-2xl font-medium hover:bg-red-600 transition-all">
+                        Try Again
+                    </button>
+                </div>
+            </div>
+            
+            <!-- Info Cards -->
+            <div class="mt-8 grid grid-cols-1 sm:grid-cols-3 gap-4">
+                <div class="p-4 bg-white dark:bg-gray-900 rounded-2xl border border-gray-100 dark:border-gray-800 text-center">
+                    <div class="text-2xl mb-2">🔒</div>
+                    <div class="text-sm font-semibold">Secure</div>
+                    <div class="text-xs text-gray-400 mt-1">256-bit encryption</div>
+                </div>
+                <div class="p-4 bg-white dark:bg-gray-900 rounded-2xl border border-gray-100 dark:border-gray-800 text-center">
+                    <div class="text-2xl mb-2">⚡</div>
+                    <div class="text-sm font-semibold">Fast</div>
+                    <div class="text-xs text-gray-400 mt-1">Convert in seconds</div>
+                </div>
+                <div class="p-4 bg-white dark:bg-gray-900 rounded-2xl border border-gray-100 dark:border-gray-800 text-center">
+                    <div class="text-2xl mb-2">🗑️</div>
+                    <div class="text-sm font-semibold">Auto-Delete</div>
+                    <div class="text-xs text-gray-400 mt-1">Files deleted in 30 min</div>
+                </div>
+            </div>
+        </div>
+    </section>
+    
+    <!-- ==================== OTHER TOOLS ==================== -->
+    <section class="px-4 sm:px-6 lg:px-8 pb-20">
+        <div class="max-w-6xl mx-auto">
+            <h2 class="text-2xl font-bold mb-8 text-center">Other Conversion Tools</h2>
+            <div class="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-6 gap-3">
+                {% for key, conv in conversion_types.items %}
+                {% if key != conversion_type %}
+                <a href="{% url 'converter:convert_page' key %}" 
+                   class="p-4 bg-white dark:bg-gray-900 rounded-2xl border border-gray-100 dark:border-gray-800 text-center hover:border-blue-500/50 hover:shadow-lg transition-all duration-300 group">
+                    <div class="text-2xl mb-2">{{ conv.icon }}</div>
+                    <div class="text-xs font-semibold group-hover:text-blue-500 transition-colors">{{ conv.name }}</div>
+                </a>
+                {% endif %}
+                {% endfor %}
+            </div>
+        </div>
+    </section>
+</div>
+
+{% endblock %}
+
+{% block extra_js %}
+<script>
+function converterApp() {
+    return {
+        step: 'upload', // upload, preview, converting, completed, error
+        selectedFiles: [],
+        isDragging: false,
+        progress: 0,
+        downloadUrl: '',
+        resultMessage: '',
+        resultFileSize: '',
+        errorMessage: '',
+        watermarkText: 'CONFIDENTIAL',
+        conversionType: '{{ conversion_type }}',
+        
+        handleDrop(event) {
+            this.isDragging = false;
+            const files = event.dataTransfer.files;
+            this.addFiles(files);
+        },
+        
+        handleFileSelect(event) {
+            const files = event.target.files;
+            this.addFiles(files);
+        },
+        
+        addFiles(fileList) {
+            for (let i = 0; i < fileList.length; i++) {
+                const file = fileList[i];
+                
+                // Size check
+                if (file.size > 50 * 1024 * 1024) {
+                    showNotification('File "' + file.name + '" exceeds 50MB limit', 'error');
+                    continue;
+                }
+                
+                // Size zero check
+                if (file.size === 0) {
+                    showNotification('File "' + file.name + '" is empty', 'error');
+                    continue;
+                }
+                
+                this.selectedFiles.push(file);
+            }
+            
+            if (this.selectedFiles.length > 0) {
+                this.step = 'preview';
+                showNotification(this.selectedFiles.length + ' file(s) selected', 'success');
+            }
+        },
+        
+        removeFile(index) {
+            this.selectedFiles.splice(index, 1);
+            if (this.selectedFiles.length === 0) {
+                this.step = 'upload';
+            }
+        },
+        
+        resetUpload() {
+            this.selectedFiles = [];
+            this.step = 'upload';
+            this.progress = 0;
+            this.downloadUrl = '';
+            this.resultMessage = '';
+            this.errorMessage = '';
+            // Reset the file input
+            if (this.$refs.fileInput) {
+                this.$refs.fileInput.value = '';
+            }
+        },
+        
+        getFileIcon(name) {
+            const ext = name.split('.').pop().toLowerCase();
+            const icons = {
+                'pdf': '📄', 'doc': '📝', 'docx': '📝',
+                'jpg': '🖼', 'jpeg': '🖼', 'png': '🖼',
+                'gif': '🖼', 'bmp': '🖼', 'webp': '🖼',
+                'txt': '📃', 'rtf': '📃',
+                'xlsx': '📊', 'xls': '📊', 'csv': '📊',
+            };
+            return icons[ext] || '📁';
+        },
+        
+        formatFileSize(bytes) {
+            if (bytes < 1024) return bytes + ' B';
+            if (bytes < 1024 * 1024) return (bytes / 1024).toFixed(1) + ' KB';
+            return (bytes / (1024 * 1024)).toFixed(1) + ' MB';
+        },
+        
+        async startConversion() {
+            this.step = 'converting';
+            this.progress = 0;
+            
+            // Animate progress
+            const progressInterval = setInterval(() => {
+                if (this.progress < 90) {
+                    this.progress += Math.random() * 15;
+                    if (this.progress > 90) this.progress = 90;
+                }
+            }, 300);
+            
+            try {
+                const formData = new FormData();
+                formData.append('conversion_type', this.conversionType);
+                formData.append('watermark_text', this.watermarkText);
+                
+                // Append files
+                for (let file of this.selectedFiles) {
+                    formData.append('file', file);
+                }
+                
+                const response = await fetch('/api/convert/', {
+                    method: 'POST',
+                    body: formData,
+                });
+                
+                clearInterval(progressInterval);
+                const data = await response.json();
+                
+                if (data.success) {
+                    this.progress = 100;
+                    setTimeout(() => {
+                        this.step = 'completed';
+                        this.downloadUrl = data.download_url;
+                        this.resultMessage = data.message;
+                        this.resultFileSize = data.file_size;
+                        showNotification('File converted successfully!', 'success');
+                    }, 500);
+                } else {
+                    this.step = 'error';
+                    this.errorMessage = data.error || 'Unknown error occurred';
+                    showNotification('Conversion failed: ' + this.errorMessage, 'error');
+                }
+            } catch (err) {
+                clearInterval(progressInterval);
+                this.step = 'error';
+                this.errorMessage = 'Network error. Please try again.';
+                showNotification('Network error occurred', 'error');
+            }
+        },
+    }
+}
+</script>
+{% endblock %}
